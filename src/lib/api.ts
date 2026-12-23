@@ -1,6 +1,6 @@
 import { dropItem, readItem, writeItem } from "./storage";
 
-const BASE = process.env.EXPO_PUBLIC_API_URL ?? "https://volosync-owner-backend.vercel.app";
+const BASE = process.env.EXPO_PUBLIC_API_URL ?? "https://volosync-backend.vercel.app";
 
 const ACCESS_KEY = "volosync-owner.access";
 const REFRESH_KEY = "volosync-owner.refresh";
