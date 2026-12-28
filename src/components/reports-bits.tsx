@@ -1,4 +1,5 @@
 import { LinearGradient } from "expo-linear-gradient";
+import { CalendarDays } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import {
   Pressable,
@@ -27,10 +28,12 @@ import {
 import { Calendar } from "@/components/calendar";
 import { branchKind, CHART, C, G, medalTone, radius, subscriptionTone } from "@/lib/theme";
 import {
+  compactMoney,
   dateLabel,
   money,
   num,
   RANGES,
+  vatExclusive,
   type AgentRow,
   type BranchRow,
   type Reports,
@@ -67,7 +70,7 @@ export function PeriodPicker({
             ]}
           >
             <LinearGradient colors={G.hero} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.calendarIcon}>
-              <Glyph name="calendar" size={14} color={C.white} />
+              <CalendarDays color={C.white} size={16} strokeWidth={2.4} />
             </LinearGradient>
             <Text style={styles.calendarText} numberOfLines={1}>
               {dateLabel(anchor)}
@@ -91,6 +94,8 @@ export function PeriodPicker({
         value={value}
         onChange={onChange}
         stops={G.hero}
+        fitWidth
+        chevrons="paired"
       />
     </View>
   );
@@ -117,7 +122,68 @@ export function BranchScopePicker({
       onChange={(key) => onChange(key === "all" ? null : Number(key))}
       stops={G.branch}
       icon="branch"
+      fitWidth
+      searchable
+      chevrons="paired"
+      searchPlaceholder="Search branch"
     />
+  );
+}
+
+/** The same summary cards sit under the scrolling strip on Pulse and Reports. */
+export function SummaryCards({ data }: { data: Reports }) {
+  const units = `${num(data.overview.units_sold, 2)} units sold`;
+  return (
+    <View style={styles.summaryGrid}>
+      <KpiCard
+        compact
+        label="Stock in store"
+        value={compactMoney(data.overview.in_store_value)}
+        hint={`${num(data.overview.in_store_units, 2)} units`}
+        icon="box"
+        tone="emerald"
+      />
+      <KpiCard
+        compact
+        label="Registered (VAT-incl.)"
+        value={compactMoney(data.overview.registered_value)}
+        hint={`${num(data.overview.lots)} batches on file`}
+        icon="receipt"
+        tone="slate"
+      />
+      <KpiCard
+        compact
+        label="VAT inside sales"
+        value={compactMoney(data.overview.vat_collected)}
+        hint={`${num(data.company.vat_rate, 2)}% read out of the price`}
+        icon="tax"
+        tone="sky"
+      />
+      <KpiCard
+        compact
+        label="Penalties"
+        value={compactMoney(data.overview.penalty_amount)}
+        hint={`${num(data.overview.penalties)} rulings`}
+        icon="warn"
+        tone="rose"
+      />
+      <KpiCard
+        compact
+        label="Sold amount"
+        value={compactMoney(vatExclusive(data.overview.selling_of_sold, data.company.vat_rate))}
+        hint={units}
+        icon="money"
+        tone="amber"
+      />
+      <KpiCard
+        compact
+        label="Sold amount (Vat-included)"
+        value={compactMoney(data.overview.selling_of_sold)}
+        hint={units}
+        icon="wallet"
+        tone="violet"
+      />
+    </View>
   );
 }
 
@@ -173,17 +239,44 @@ export function RevenueTrend({
   );
 }
 
-export function AgentBoard({ agents }: { agents: AgentRow[] }) {
+const BOARD_GAP = 11;
+const BOARD_PEEK = 18;
+
+export function AgentBoard({
+  agents,
+  scrollAfter,
+}: {
+  agents: AgentRow[];
+  scrollAfter?: number;
+}) {
+  const [rowHeight, setRowHeight] = useState(52);
   if (!agents.length) {
-    return <Text style={styles.thinNote}>No agent has settled a sale in this window.</Text>;
+    return <Text style={styles.thinNote}>No sales man has settled a sale in this window.</Text>;
   }
+  const rows = scrollAfter ? agents : agents.slice(0, 6);
   const peak = Math.max(...agents.map((row) => Number(row.revenue || 0)), 1);
-  return (
-    <View style={{ gap: 11 }}>
-      {agents.slice(0, 6).map((agent, index) => {
+  const scrolls = Boolean(scrollAfter && rows.length > scrollAfter);
+  const viewport = scrollAfter
+    ? rowHeight * scrollAfter + BOARD_GAP * (scrollAfter - 1) + BOARD_PEEK
+    : undefined;
+
+  const list = (
+    <View style={{ gap: BOARD_GAP }}>
+      {rows.map((agent, index) => {
         const tone = medalTone(agent.rank || index + 1);
         return (
-          <View key={agent.id} style={styles.boardRow}>
+          <View
+            key={agent.id}
+            style={styles.boardRow}
+            onLayout={
+              index === 0
+                ? (event) => {
+                    const next = Math.round(event.nativeEvent.layout.height);
+                    if (next > 0 && next !== rowHeight) setRowHeight(next);
+                  }
+                : undefined
+            }
+          >
             <View style={[styles.rank, { backgroundColor: tone.soft, borderColor: `${tone.fg}66` }]}>
               <Text style={[styles.rankText, { color: tone.fg }]}>{tone.label}</Text>
             </View>
@@ -213,6 +306,27 @@ export function AgentBoard({ agents }: { agents: AgentRow[] }) {
           </View>
         );
       })}
+    </View>
+  );
+
+  if (!scrolls || !viewport) return list;
+
+  return (
+    <View>
+      <View style={styles.boardScroll}>
+        <ScrollView
+          nestedScrollEnabled
+          showsVerticalScrollIndicator={false}
+          style={{ height: viewport }}
+          contentContainerStyle={{ paddingBottom: 6 }}
+        >
+          {list}
+        </ScrollView>
+        <View pointerEvents="none" style={styles.boardFade}>
+          <LinearGradient colors={["rgba(16,23,40,0)", C.surface]} style={StyleSheet.absoluteFill} />
+        </View>
+      </View>
+      <Text style={styles.boardHint}>Scroll for all {rows.length} sales men</Text>
     </View>
   );
 }
@@ -313,14 +427,10 @@ export function NotePanel({
 }
 
 /**
- * One card per screen width, snapping card by card. The rail bleeds past the
- * screen padding so a card is the full phone width, then the card itself keeps
- * a little horizontal padding inside that width.
+ * Free horizontal rail. Each card matches the revenue card above it, and the
+ * strip scrolls continuously instead of snapping one card at a time.
  */
 const RAIL_GAP = 12;
-const RAIL_BLEED = 16;
-const RAIL_INSET = 4;
-const CARD_INSET = 10;
 
 export function CardRail({
   count,
@@ -339,9 +449,8 @@ export function CardRail({
     const frame = requestAnimationFrame(() => setMounted(true));
     return () => cancelAnimationFrame(frame);
   }, []);
-  const fallbackWidth = Math.max(0, windowWidth - 64);
-  const railWidth = width || (mounted ? fallbackWidth : 0);
-  const cardWidth = Math.min(Math.max(0, railWidth - CARD_INSET * 2), 300);
+  const fallbackWidth = Math.max(0, windowWidth - 32);
+  const cardWidth = width || (mounted ? fallbackWidth : 0);
   const step = cardWidth + RAIL_GAP;
   const safeCount = Math.max(1, count);
 
@@ -352,33 +461,22 @@ export function CardRail({
   };
 
   return (
-    <View style={{ gap: 8 }}>
-      <View
-        onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
-        style={{ marginHorizontal: -RAIL_BLEED }}
-      >
-        {cardWidth ? (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            snapToInterval={step}
-            snapToAlignment="start"
-            disableIntervalMomentum
-            decelerationRate="fast"
-            onScroll={onScroll}
-            scrollEventThrottle={16}
-            contentContainerStyle={{
-              gap: RAIL_GAP,
-              paddingHorizontal: RAIL_BLEED + RAIL_INSET,
-              paddingBottom: 4,
-            }}
-          >
-            {children(cardWidth)}
-          </ScrollView>
-        ) : (
-          <View style={{ height }} />
-        )}
-      </View>
+    <View style={{ gap: 10 }} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+      {cardWidth ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          decelerationRate="normal"
+          nestedScrollEnabled
+          onScroll={onScroll}
+          scrollEventThrottle={16}
+          contentContainerStyle={{ gap: RAIL_GAP, paddingBottom: 2 }}
+        >
+          {children(cardWidth)}
+        </ScrollView>
+      ) : (
+        <View style={{ height }} />
+      )}
       {safeCount > 1 ? (
         <View style={styles.dots}>
           {Array.from({ length: safeCount }).map((_, dot) => (
@@ -410,7 +508,7 @@ export function ReportKpiStrip({ data }: { data: Reports }) {
     {
       label: "Sold units",
       value: num(o.units_sold, 2),
-      hint: `${num(o.settlements)} settled line${Number(o.settlements) === 1 ? "" : "s"}`,
+      hint: `${num(o.settlements)} settled sale${Number(o.settlements) === 1 ? "" : "s"}`,
       icon: "box",
       tone: "amber",
     },
@@ -445,7 +543,7 @@ export function ReportKpiStrip({ data }: { data: Reports }) {
     {
       label: "In-store value",
       value: money(o.in_store_value),
-      hint: `${num(o.lots)} lot${Number(o.lots) === 1 ? "" : "s"} still on the shelf`,
+      hint: `${num(o.lots)} batch${Number(o.lots) === 1 ? "" : "es"} still on the shelf`,
       icon: "store",
       tone: "emerald",
     },
@@ -459,7 +557,7 @@ export function ReportKpiStrip({ data }: { data: Reports }) {
     {
       label: "Promotions",
       value: num(data.promotions.units, 2),
-      hint: `${num(data.promotions.lines)} line${Number(data.promotions.lines) === 1 ? "" : "s"} moved`,
+      hint: `${num(data.promotions.lines)} item${Number(data.promotions.lines) === 1 ? "" : "s"} moved`,
       icon: "gift",
       tone: "amber",
     },
@@ -468,12 +566,12 @@ export function ReportKpiStrip({ data }: { data: Reports }) {
       value: money(o.penalty_amount),
       hint: o.penalties
         ? `${num(o.penalties)} raised · ${money(o.penalty_amount)} short`
-        : "Every agent brought the full amount",
+        : "Every sales man brought the full amount",
       icon: "warn",
       tone: "rose",
     },
     {
-      label: "Best sales agent",
+      label: "Best sales man",
       value: leader ? leader.name : "—",
       hint: leader
         ? `${money(leader.revenue)} collected · ${num(leader.units)} units`
@@ -484,43 +582,32 @@ export function ReportKpiStrip({ data }: { data: Reports }) {
   ];
 
   return (
-    <View style={styles.kpiPanel}>
-      <View style={styles.kpiHead}>
-        <Text style={styles.kpiTitle}>At a glance</Text>
-        <View style={styles.kpiHint}>
-          <Text style={styles.kpiHintText} numberOfLines={1}>
-            {data.period.label}
-          </Text>
-          <Glyph name="chevron" size={11} color="#71717A" />
-          <Text style={styles.kpiHintText}>swipe</Text>
-        </View>
-      </View>
-      <CardRail count={tiles.length} height={KPI_HEIGHT}>
-        {(width) => (
-          <>
-            {tiles.map((tile) => (
-              <View key={tile.label} style={{ width, height: KPI_HEIGHT }}>
-                <KpiCard
-                  label={tile.label}
-                  value={tile.value}
-                  hint={tile.hint}
-                  icon={tile.icon}
-                  tone={tile.tone}
-                  width={width}
-                  style={{ flex: 1, minWidth: 0, width: "100%" }}
-                />
-              </View>
-            ))}
-          </>
-        )}
-      </CardRail>
-    </View>
+    <CardRail count={tiles.length} height={KPI_HEIGHT}>
+      {(width) => (
+        <>
+          {tiles.map((tile) => (
+            <View key={tile.label} style={{ width, height: KPI_HEIGHT }}>
+              <KpiCard
+                label={tile.label}
+                value={tile.value}
+                hint={tile.hint}
+                icon={tile.icon}
+                tone={tile.tone}
+                width={width}
+                style={{ flex: 1, minWidth: 0, width: "100%" }}
+              />
+            </View>
+          ))}
+        </>
+      )}
+    </CardRail>
   );
 }
 
-const KPI_HEIGHT = 158;
+const KPI_HEIGHT = 176;
 
 const styles = StyleSheet.create({
+  summaryGrid: { flexDirection: "row", flexWrap: "wrap", alignItems: "stretch", gap: 12 },
   periodRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   calendarTrigger: {
     flexDirection: "row",
@@ -535,9 +622,9 @@ const styles = StyleSheet.create({
   },
   calendarTriggerOpen: { borderColor: C.borderStrong, backgroundColor: C.surface },
   calendarIcon: {
-    width: 26,
-    height: 26,
-    borderRadius: 9,
+    width: 30,
+    height: 30,
+    borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -564,6 +651,22 @@ const styles = StyleSheet.create({
   stripSub: { color: C.textFaint, fontSize: 11.5, marginTop: 2 },
   thinNote: { color: C.textMuted, fontSize: 12.5, lineHeight: 18 },
   boardRow: { flexDirection: "row", gap: 11 },
+  boardScroll: { position: "relative", overflow: "hidden" },
+  boardFade: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 28,
+    overflow: "hidden",
+  },
+  boardHint: {
+    color: C.textFaint,
+    fontSize: 11,
+    fontWeight: "700",
+    textAlign: "center",
+    marginTop: 8,
+  },
   rank: {
     width: 28,
     height: 28,

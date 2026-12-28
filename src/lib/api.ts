@@ -2,6 +2,15 @@ import { dropItem, readItem, writeItem } from "./storage";
 
 const BASE = process.env.EXPO_PUBLIC_API_URL ?? "https://volosync-backend.vercel.app";
 
+/** Company logos may be stored as a site path rather than a full URL. */
+export function mediaUrl(url?: string | null) {
+  const value = url?.trim() ?? "";
+  if (!value) return "";
+  if (/^(https?:|data:|blob:)/i.test(value)) return value;
+  if (value.startsWith("/")) return `${BASE}${value}`;
+  return value;
+}
+
 const ACCESS_KEY = "volosync-owner.access";
 const REFRESH_KEY = "volosync-owner.refresh";
 
@@ -153,6 +162,15 @@ export function compactMoney(value: string | number | null | undefined): string 
   return `${compactNum(value)} ETB`;
 }
 
+/** Selling prices are stored VAT-inclusive. This reads the VAT back out. */
+export function vatExclusive(inclusive: string | number, rate: string | number) {
+  const amount = Number(inclusive || 0);
+  const vat = Number(rate || 0);
+  if (!Number.isFinite(amount)) return 0;
+  if (!vat) return amount;
+  return (amount * 100) / (100 + vat);
+}
+
 export function dateLabel(value: string | null | undefined): string {
   if (!value) return "—";
   const parsed = new Date(`${value}T00:00:00`);
@@ -184,6 +202,7 @@ export type Tenant = {
   tin: string;
   phone: string;
   address: string;
+  logo_url?: string;
   vat_rate: string;
   module_inventory: boolean;
   module_hr: boolean;

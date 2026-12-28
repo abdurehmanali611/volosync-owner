@@ -1,11 +1,11 @@
+import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { SymbolView, type AndroidSymbol, type SFSymbol } from "expo-symbols";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, ChevronUp, Plus, RefreshCw, Search } from "lucide-react-native";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Animated,
   Dimensions,
-  Easing,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -18,11 +18,14 @@ import {
   TextInput,
   View,
   useWindowDimensions,
+  type TextInputProps,
   type TextStyle,
   type ViewStyle,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { mediaUrl } from "@/lib/api";
+import { useSession } from "@/lib/session";
 import { C, G, radius, shadow, type Stops, type Tone } from "@/lib/theme";
 
 /** Gradients need at least two stops; the tuple type proves it to the compiler. */
@@ -122,11 +125,13 @@ export function Screen({
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={{ flex: 1 }}
       >
-        <View style={{ flex: 1, paddingTop: insets.top + 10, paddingHorizontal: 16 }}>
+        <View style={{ flex: 1, paddingTop: insets.top + 8, paddingHorizontal: 16 }}>
+          {header ? <View style={{ marginBottom: 14, zIndex: 2 }}>{header}</View> : null}
           <ScrollView
+            style={{ width: "100%" }}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ flexGrow: 1, paddingBottom: 34 }}
+            contentContainerStyle={{ flexGrow: 1, width: "100%", paddingBottom: insets.bottom + 92 }}
             refreshControl={
               onRefresh ? (
                 <RefreshControl
@@ -138,10 +143,7 @@ export function Screen({
               ) : undefined
             }
           >
-            <View style={{ flex: 1, gap: 14 }}>
-              {header}
-              {children}
-            </View>
+            <View style={{ flex: 1, gap: 14, width: "100%", maxWidth: "100%" }}>{children}</View>
           </ScrollView>
         </View>
         {footer}
@@ -151,48 +153,66 @@ export function Screen({
 }
 
 export function PageTitle({
-  eyebrow,
   title,
   subtitle,
   right,
-  icon,
   stops = G.hero,
 }: {
-  eyebrow?: string;
   title: string;
   subtitle?: string;
   right?: React.ReactNode;
   icon?: IconName;
   stops?: Stops;
 }) {
+  const accent = stops[1] ?? stops[0];
+  const { session } = useSession();
+  const [logoFailed, setLogoFailed] = useState(false);
+  const logo = mediaUrl(session?.company.logo_url);
+  const showCompanyLogo = Boolean(logo) && !logoFailed;
+
+  useEffect(() => {
+    setLogoFailed(false);
+  }, [logo]);
+
   return (
-    <View style={{ gap: 12 }}>
+    <View style={{ gap: 10 }}>
       <View style={styles.pageRow}>
-        {icon ? (
-          <LinearGradient
-            colors={stops}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={[styles.pageIcon, shadow(stops[0], 0.45)]}
-          >
-            <Glyph name={icon} size={18} color={C.white} />
-          </LinearGradient>
-        ) : null}
-        <View style={{ flex: 1, gap: 1 }}>
-          {eyebrow ? <Text style={styles.eyebrow}>{eyebrow}</Text> : null}
+        <View
+          style={[
+            styles.logoFrame,
+            { borderColor: accent, backgroundColor: showCompanyLogo ? "#F7F9FF" : "#071024" },
+            shadow(stops[0], 0.35),
+          ]}
+        >
+          {showCompanyLogo ? (
+            <Image
+              source={{ uri: logo }}
+              style={styles.companyLogo}
+              contentFit="contain"
+              onError={() => setLogoFailed(true)}
+            />
+          ) : (
+            <Image
+              source={require("@/assets/images/volosync-mark.png")}
+              style={styles.markLogo}
+              contentFit="cover"
+            />
+          )}
+        </View>
+        <View style={styles.pageCopy}>
           <Text style={styles.pageTitle} numberOfLines={1}>
             {title}
           </Text>
           {subtitle ? (
-            <Text style={styles.pageSub} numberOfLines={1}>
+            <Text style={styles.pageSub} numberOfLines={2}>
               {subtitle}
             </Text>
           ) : null}
         </View>
-        {right}
+        {right ? <View style={styles.pageAction}>{right}</View> : null}
       </View>
       <LinearGradient
-        colors={[stops[0], `${stops[stops.length - 1]}00`] as Stops}
+        colors={[stops[0], stops[stops.length - 1], "transparent"] as Stops}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 0 }}
         style={styles.pageRule}
@@ -243,6 +263,7 @@ export function HeroCard({
   eyebrow,
   value,
   caption,
+  meta,
   stops = G.hero,
   badge,
   children,
@@ -250,6 +271,7 @@ export function HeroCard({
   eyebrow: string;
   value: string;
   caption?: string;
+  meta?: string[];
   stops?: Stops;
   badge?: React.ReactNode;
   children?: React.ReactNode;
@@ -271,7 +293,18 @@ export function HeroCard({
         </View>
         {badge}
       </View>
-      {caption ? <Text style={styles.heroCaption}>{caption}</Text> : null}
+      {meta?.length ? (
+        <View style={styles.heroMeta}>
+          {meta.map((item, index) => (
+            <View key={item} style={styles.heroMetaItem}>
+              {index > 0 ? <View style={styles.heroMetaDot} /> : null}
+              <Text style={styles.heroMetaText}>{item}</Text>
+            </View>
+          ))}
+        </View>
+      ) : caption ? (
+        <Text style={styles.heroCaption}>{caption}</Text>
+      ) : null}
       {children ? <View style={{ marginTop: 14 }}>{children}</View> : null}
     </LinearGradient>
   );
@@ -333,6 +366,7 @@ export function StatTile({
   stops = G.hero,
   onPress,
   style,
+  wrapValue,
 }: {
   label: string;
   value: string;
@@ -341,6 +375,7 @@ export function StatTile({
   stops?: Stops;
   onPress?: () => void;
   style?: ViewStyle;
+  wrapValue?: boolean;
 }) {
   return (
     <Pressable
@@ -351,7 +386,11 @@ export function StatTile({
       <LinearGradient colors={stops} style={styles.tileIcon}>
         <Glyph name={icon} size={14} color={C.white} />
       </LinearGradient>
-      <Text style={styles.tileValue} numberOfLines={1} adjustsFontSizeToFit>
+      <Text
+        style={[styles.tileValue, wrapValue && styles.tileValueWrap]}
+        numberOfLines={wrapValue ? 2 : 1}
+        adjustsFontSizeToFit={!wrapValue}
+      >
         {value}
       </Text>
       <Text style={styles.tileLabel}>{label}</Text>
@@ -443,6 +482,7 @@ export function KpiCard({
   onPress,
   style,
   width,
+  compact,
 }: {
   label: string;
   value: string;
@@ -453,6 +493,8 @@ export function KpiCard({
   style?: ViewStyle;
   /** Rendered width, when the parent already knows it (e.g. a snapping rail). */
   width?: number;
+  /** Let the card height follow its content instead of the tall rail minimum. */
+  compact?: boolean;
 }) {
   const { width: windowWidth } = useWindowDimensions();
   const palette = KPI_TONES[tone] ?? KPI_TONES.emerald;
@@ -482,6 +524,7 @@ export function KpiCard({
       onLayout={(event) => setCardWidth(event.nativeEvent.layout.width)}
       style={({ pressed }) => [
         styles.kpiCard,
+        compact ? styles.kpiCardCompact : null,
         onPress ? styles.kpiCardPressable : null,
         pressed && onPress ? styles.kpiCardPressed : null,
         style,
@@ -504,8 +547,10 @@ export function KpiCard({
           <Text
             style={[
               styles.kpiLabel,
-              { letterSpacing: resolvedWidth >= 200 ? 1.6 : 1.05 },
+              compact && styles.kpiLabelCompact,
+              { letterSpacing: compact ? 0.6 : resolvedWidth >= 200 ? 1.6 : 1.05 },
             ]}
+            numberOfLines={compact ? 2 : 1}
           >
             {label}
           </Text>
@@ -527,7 +572,7 @@ export function KpiCard({
         ) : null}
       </View>
       {hint ? (
-        <View style={styles.kpiHintRow}>
+        <View style={[styles.kpiHintRow, compact && styles.kpiHintRowCompact]}>
           <LinearGradient colors={palette.dot} style={styles.kpiDot} />
           <Text style={styles.kpiHint} numberOfLines={1}>
             {hint}
@@ -538,10 +583,20 @@ export function KpiCard({
   );
 }
 
-export function Badge({ label, tone, icon }: { label: string; tone: Tone; icon?: IconName }) {
+export function Badge({
+  label,
+  tone,
+  icon,
+  mark,
+}: {
+  label: string;
+  tone: Tone;
+  icon?: IconName;
+  mark?: React.ReactNode;
+}) {
   return (
     <View style={[styles.badge, { backgroundColor: tone.soft, borderColor: `${tone.fg}55` }]}>
-      {icon ? <Glyph name={icon} size={11} color={tone.fg} /> : null}
+      {mark ?? (icon ? <Glyph name={icon} size={11} color={tone.fg} /> : null)}
       <Text style={[styles.badgeText, { color: tone.fg }]} numberOfLines={1}>
         {label}
       </Text>
@@ -690,19 +745,27 @@ export function Popover({
   width = 300,
   height = 360,
   style,
+  fitWidth,
+  header,
+  onClose,
 }: {
   renderTrigger: (open: boolean, toggle: () => void) => React.ReactNode;
   children: (close: () => void) => React.ReactNode;
   width?: number;
   height?: number;
   style?: ViewStyle;
+  /** Open the menu at the same width as the control that owns it. */
+  fitWidth?: boolean;
+  header?: React.ReactNode;
+  onClose?: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [position, setPosition] = useState({ top: 0, left: 0 });
+  const [position, setPosition] = useState({ top: 0, left: 0, width });
   const anchor = useRef<React.ComponentRef<typeof View>>(null);
 
   function close() {
     setOpen(false);
+    onClose?.();
   }
 
   function toggle() {
@@ -712,11 +775,11 @@ export function Popover({
     }
     anchor.current?.measureInWindow((x, y, w, h) => {
       const screen = Dimensions.get("window");
-      const cardWidth = Math.min(width, screen.width - 16);
+      const cardWidth = Math.min(fitWidth ? w : width, screen.width - 16);
       const left = Math.max(8, Math.min(x, screen.width - cardWidth - 8));
       const below = y + h + 8;
       const top = below + height > screen.height - 8 ? Math.max(8, y - height - 8) : below;
-      setPosition({ top, left });
+      setPosition({ top, left, width: cardWidth });
       setOpen(true);
     });
   }
@@ -732,11 +795,12 @@ export function Popover({
           <Pressable
             style={[
               styles.popoverCard,
-              { top: position.top, left: position.left, width: Math.min(width, Dimensions.get("window").width - 16) },
+              { top: position.top, left: position.left, width: position.width },
               shadow("#000000", 0.55),
             ]}
             onPress={(event) => event.stopPropagation()}
           >
+            {header}
             <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
               {children(close)}
             </ScrollView>
@@ -757,6 +821,11 @@ export function ComboBox({
   displayValue,
   compact,
   style,
+  fitWidth,
+  menuWidth,
+  searchable,
+  searchPlaceholder = "Search",
+  chevrons = "toggle",
 }: {
   options: { key: string; label: string; hint?: string }[];
   value: string;
@@ -768,13 +837,44 @@ export function ComboBox({
   displayValue?: string;
   compact?: boolean;
   style?: ViewStyle;
+  fitWidth?: boolean;
+  /** Dropdown width when it should be wider than the closed control. */
+  menuWidth?: number;
+  searchable?: boolean;
+  searchPlaceholder?: string;
+  /** Paired chevrons stay face-up over face-down, with the open sides toward each other. */
+  chevrons?: "toggle" | "paired";
 }) {
   const selected = options.find((option) => option.key === value);
+  const [query, setQuery] = useState("");
+  const needle = query.trim().toLowerCase();
+  const visible = needle
+    ? options.filter((option) => option.label.toLowerCase().includes(needle))
+    : options;
+
   return (
     <Popover
-      width={280}
-      height={options.length * 52 + 28}
+      width={menuWidth ?? 280}
+      height={Math.min((searchable ? 58 : 0) + options.length * 52 + 28, searchable ? 340 : 320)}
       style={style}
+      fitWidth={menuWidth ? false : fitWidth}
+      onClose={() => setQuery("")}
+      header={
+        searchable ? (
+          <View style={styles.comboSearch}>
+            <Search color="#C5D0EA" size={15} strokeWidth={2.4} />
+            <TextInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder={searchPlaceholder}
+              placeholderTextColor="#8FA0C0"
+              autoCorrect={false}
+              autoCapitalize="none"
+              style={styles.comboSearchInput}
+            />
+          </View>
+        ) : null
+      }
       renderTrigger={(open, toggle) => (
         <Pressable
           onPress={toggle}
@@ -790,15 +890,23 @@ export function ComboBox({
           <Text style={[styles.comboText, compact && styles.comboTextCompact]} numberOfLines={1}>
             {displayValue ?? selected?.label ?? placeholder}
           </Text>
-          <View style={{ transform: [{ rotate: open ? "270deg" : "90deg" }] }}>
-            <Glyph name="chevron" size={compact ? 12 : 14} color={C.textMuted} />
-          </View>
+          {chevrons === "paired" ? (
+            <View style={styles.pairedChevrons}>
+              <ChevronUp color="#F8FAFC" size={14} strokeWidth={2.8} />
+              <ChevronDown color="#F8FAFC" size={14} strokeWidth={2.8} />
+            </View>
+          ) : open ? (
+            <ChevronUp color="#F8FAFC" size={compact ? 16 : 18} strokeWidth={2.8} />
+          ) : (
+            <ChevronDown color="#F8FAFC" size={compact ? 16 : 18} strokeWidth={2.8} />
+          )}
         </Pressable>
       )}
     >
       {(close) => (
         <View style={{ gap: 4 }}>
-          {options.map((option) => {
+          {visible.length === 0 ? <Text style={styles.comboEmpty}>No matching option</Text> : null}
+          {visible.map((option) => {
             const active = option.key === value;
             return (
               <Pressable
@@ -818,7 +926,10 @@ export function ComboBox({
                   />
                 ) : null}
                 <View style={{ flex: 1 }}>
-                  <Text style={[styles.comboOptionLabel, active && { color: C.white }]}>
+                  <Text
+                    style={[styles.comboOptionLabel, active && { color: C.white }]}
+                    numberOfLines={1}
+                  >
                     {option.label}
                   </Text>
                   {option.hint ? (
@@ -1056,14 +1167,16 @@ export function IconButton({
       <LinearGradient colors={stops} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
       {busy ? (
         <ActivityIndicator color={C.white} />
+      ) : icon === "plus" ? (
+        <Plus color={C.white} size={22} strokeWidth={2.6} />
       ) : (
-        <Glyph name={icon} size={17} color={C.white} />
+        <Glyph name={icon} size={22} color={C.white} />
       )}
     </Pressable>
   );
 }
 
-/** Header refresh — gradient orb with a glow and a spinning glyph while busy. */
+/** Header refresh — icon control that stays visible beside the page title. */
 export function RefreshButton({
   onPress,
   busy,
@@ -1075,28 +1188,6 @@ export function RefreshButton({
   stops?: Stops;
   label?: string;
 }) {
-  const spin = useMemo(() => new Animated.Value(0), []);
-
-  useEffect(() => {
-    if (!busy) {
-      spin.stopAnimation();
-      spin.setValue(0);
-      return;
-    }
-    const loop = Animated.loop(
-      Animated.timing(spin, {
-        toValue: 1,
-        duration: 900,
-        easing: Easing.linear,
-        useNativeDriver: true,
-      }),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [busy, spin]);
-
-  const rotate = spin.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] });
-
   return (
     <Pressable
       onPress={onPress}
@@ -1115,13 +1206,10 @@ export function RefreshButton({
         end={{ x: 1, y: 1 }}
         style={StyleSheet.absoluteFill}
       />
-      <View style={styles.refreshRing} />
       {busy ? (
-        <Animated.View style={{ transform: [{ rotate }] }}>
-          <Glyph name="refresh" size={17} color={C.white} />
-        </Animated.View>
+        <ActivityIndicator color={C.white} />
       ) : (
-        <Glyph name="refresh" size={17} color={C.white} />
+        <RefreshCw color={C.white} size={22} strokeWidth={2.6} />
       )}
     </Pressable>
   );
@@ -1135,12 +1223,21 @@ export function Field({
   secure,
   keyboardType,
   autoCapitalize = "none",
+  autoComplete,
+  textContentType,
+  returnKeyType,
+  autoFocus,
+  blurOnSubmit,
+  inputRef,
   error,
   hint,
   icon,
   multiline,
   editable = true,
   onSubmitEditing,
+  labelColor,
+  placeholderColor,
+  iconColor,
 }: {
   label: string;
   value: string;
@@ -1149,18 +1246,28 @@ export function Field({
   secure?: boolean;
   keyboardType?: "default" | "number-pad" | "phone-pad" | "email-address" | "decimal-pad";
   autoCapitalize?: "none" | "sentences" | "words" | "characters";
+  autoComplete?: TextInputProps["autoComplete"];
+  textContentType?: TextInputProps["textContentType"];
+  returnKeyType?: TextInputProps["returnKeyType"];
+  autoFocus?: boolean;
+  blurOnSubmit?: boolean;
+  inputRef?: React.RefObject<TextInput | null>;
   error?: string;
   hint?: string;
   icon?: IconName;
   multiline?: boolean;
   editable?: boolean;
   onSubmitEditing?: () => void;
+  labelColor?: string;
+  placeholderColor?: string;
+  iconColor?: string;
 }) {
   const [hidden, setHidden] = useState(Boolean(secure));
   const [focused, setFocused] = useState(false);
+  const quiet = iconColor ?? C.textFaint;
   return (
     <View style={{ gap: 6 }}>
-      <Text style={styles.fieldLabel}>{label}</Text>
+      <Text style={[styles.fieldLabel, labelColor ? { color: labelColor } : null]}>{label}</Text>
       <View
         style={[
           styles.fieldBox,
@@ -1170,19 +1277,25 @@ export function Field({
         ]}
       >
         {icon ? (
-          <Glyph name={icon} size={15} color={error ? C.red : focused ? C.violet : C.textFaint} />
+          <Glyph name={icon} size={15} color={error ? C.red : focused ? C.violet : quiet} />
         ) : null}
         <TextInput
+          ref={inputRef}
           value={value}
           onChangeText={onChangeText}
           onSubmitEditing={onSubmitEditing}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           placeholder={placeholder}
-          placeholderTextColor={C.textFaint}
+          placeholderTextColor={placeholderColor ?? C.textFaint}
           secureTextEntry={hidden}
           keyboardType={keyboardType}
           autoCapitalize={autoCapitalize}
+          autoComplete={autoComplete}
+          textContentType={textContentType}
+          returnKeyType={returnKeyType}
+          autoFocus={autoFocus}
+          blurOnSubmit={blurOnSubmit}
           autoCorrect={false}
           editable={editable}
           multiline={multiline}
@@ -1190,8 +1303,13 @@ export function Field({
           style={[styles.input, multiline && { height: 76, paddingTop: 12 }]}
         />
         {secure ? (
-          <Pressable hitSlop={8} onPress={() => setHidden((current) => !current)}>
-            <Glyph name={hidden ? "eye" : "eye_off"} size={16} color={C.textFaint} />
+          <Pressable
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={hidden ? "Show password" : "Hide password"}
+            onPress={() => setHidden((current) => !current)}
+          >
+            <Glyph name={hidden ? "eye" : "eye_off"} size={16} color={quiet} />
           </Pressable>
         ) : null}
       </View>
@@ -1299,33 +1417,53 @@ export function Sheet({
   children: React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const [chrome, setChrome] = useState(86);
+  const sheetMax = Math.round(height * 0.86);
+  const scrollMax = Math.max(180, sheetMax - chrome - insets.bottom - 28);
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <Pressable style={styles.sheetScrim} onPress={onClose}>
-        <Pressable
-          style={[styles.sheet, { paddingBottom: insets.bottom + 18 }]}
-          onPress={(event) => event.stopPropagation()}
-        >
-          <LinearGradient colors={stops} style={styles.sheetGrip} />
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 14 }}>
-            {icon ? (
-              <LinearGradient colors={stops} style={styles.panelIcon}>
-                <Glyph name={icon} size={15} color={C.white} />
-              </LinearGradient>
-            ) : null}
-            <View style={{ flex: 1 }}>
-              <Text style={styles.sheetTitle}>{title}</Text>
-              {subtitle ? <Text style={styles.sheetSub}>{subtitle}</Text> : null}
+      <KeyboardAvoidingView
+        style={styles.sheetScrim}
+        behavior={Platform.OS === "ios" ? "padding" : Platform.OS === "android" ? "height" : undefined}
+        enabled={Platform.OS !== "web"}
+      >
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
+        <View style={[styles.sheet, { maxHeight: sheetMax, paddingBottom: insets.bottom + 18 }]}>
+          <View
+            onLayout={(event) => {
+              const next = Math.round(event.nativeEvent.layout.height);
+              if (next > 0 && next !== chrome) setChrome(next);
+            }}
+          >
+            <LinearGradient colors={stops} style={styles.sheetGrip} />
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 14 }}>
+              {icon ? (
+                <LinearGradient colors={stops} style={styles.panelIcon}>
+                  <Glyph name={icon} size={15} color={C.white} />
+                </LinearGradient>
+              ) : null}
+              <View style={{ flex: 1 }}>
+                <Text style={styles.sheetTitle}>{title}</Text>
+                {subtitle ? <Text style={styles.sheetSub}>{subtitle}</Text> : null}
+              </View>
+              <Pressable hitSlop={10} onPress={onClose}>
+                <Glyph name="close" size={22} color={C.textMuted} />
+              </Pressable>
             </View>
-            <Pressable hitSlop={10} onPress={onClose}>
-              <Glyph name="close" size={22} color={C.textMuted} />
-            </Pressable>
           </View>
-          <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+          <ScrollView
+            style={{ maxHeight: scrollMax }}
+            contentContainerStyle={{ paddingBottom: 8 }}
+            showsVerticalScrollIndicator
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            nestedScrollEnabled
+          >
             <View style={{ gap: 12 }}>{children}</View>
           </ScrollView>
-        </Pressable>
-      </Pressable>
+        </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -1387,6 +1525,9 @@ export function Confirm({
   title,
   body,
   confirmLabel = "Delete",
+  cancelLabel = "Keep it",
+  confirmIcon = "trash",
+  actions = "stack",
   busy,
   onCancel,
   onConfirm,
@@ -1395,10 +1536,14 @@ export function Confirm({
   title: string;
   body: string;
   confirmLabel?: string;
+  cancelLabel?: string;
+  confirmIcon?: IconName;
+  actions?: "stack" | "row";
   busy?: boolean;
   onCancel: () => void;
   onConfirm: () => void;
 }) {
+  const row = actions === "row";
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel} statusBarTranslucent>
       <View style={styles.confirmScrim}>
@@ -1408,9 +1553,27 @@ export function Confirm({
           </LinearGradient>
           <Text style={styles.confirmTitle}>{title}</Text>
           <Text style={styles.confirmBody}>{body}</Text>
-          <View style={{ gap: 9, marginTop: 6 }}>
-            <Button label={confirmLabel} icon="trash" variant="danger" onPress={onConfirm} loading={busy} />
-            <Button label="Keep it" variant="ghost" onPress={onCancel} disabled={busy} />
+          <View style={[row ? styles.confirmActions : { gap: 9 }, { marginTop: 6 }]}>
+            {row ? (
+              <Button
+                label={cancelLabel}
+                variant="ghost"
+                onPress={onCancel}
+                disabled={busy}
+                style={styles.confirmAction}
+              />
+            ) : null}
+            <Button
+              label={confirmLabel}
+              icon={confirmIcon}
+              variant="danger"
+              onPress={onConfirm}
+              loading={busy}
+              style={row ? styles.confirmAction : undefined}
+            />
+            {row ? null : (
+              <Button label={cancelLabel} variant="ghost" onPress={onCancel} disabled={busy} />
+            )}
           </View>
         </View>
       </View>
@@ -1419,11 +1582,26 @@ export function Confirm({
 }
 
 const styles = StyleSheet.create({
-  eyebrow: { color: C.violet, fontSize: 9.5, fontWeight: "900", letterSpacing: 1.5, textTransform: "uppercase" },
-  pageRow: { flexDirection: "row", alignItems: "center", gap: 12 },
-  pageIcon: { width: 42, height: 42, borderRadius: 15, alignItems: "center", justifyContent: "center" },
-  pageTitle: { color: C.text, fontSize: 21, fontWeight: "900", letterSpacing: -0.5 },
-  pageSub: { color: C.textMuted, fontSize: 11.5, marginTop: 1 },
+  eyebrow: { fontSize: 10.5, fontWeight: "800", letterSpacing: 1.4, textTransform: "uppercase" },
+  pageRow: { flexDirection: "row", alignItems: "center", gap: 12, width: "100%" },
+  pageCopy: { flex: 1, minWidth: 0, gap: 3 },
+  pageAction: { flexShrink: 0 },
+  pageIcon: { width: 48, height: 48, borderRadius: 16, alignItems: "center", justifyContent: "center" },
+  logoFrame: {
+    width: 48,
+    height: 48,
+    flexShrink: 0,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    backgroundColor: "#F7F9FF",
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
+  },
+  companyLogo: { width: 36, height: 36 },
+  markLogo: { width: 48, height: 48 },
+  pageTitle: { color: "#FFFFFF", fontSize: 22, fontWeight: "900", letterSpacing: -0.5 },
+  pageSub: { color: "#C5D0EA", fontSize: 12.5, lineHeight: 17 },
   pageRule: { height: 2, borderRadius: 1 },
   panel: {
     backgroundColor: C.surface,
@@ -1431,6 +1609,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: C.border,
     padding: 15,
+    width: "100%",
+    overflow: "hidden",
   },
   panelTitle: { color: C.text, fontSize: 15, fontWeight: "800", letterSpacing: -0.2 },
   panelSub: { color: C.textFaint, fontSize: 12, marginTop: 2 },
@@ -1446,13 +1626,32 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255,255,255,0.14)",
   },
   heroEyebrow: {
-    color: "rgba(255,255,255,0.82)",
+    color: "rgba(255,255,255,0.78)",
     fontSize: 11,
-    fontWeight: "900",
-    letterSpacing: 1.4,
+    fontWeight: "800",
+    letterSpacing: 1.6,
     textTransform: "uppercase",
   },
-  heroValue: { color: C.white, fontSize: 30, fontWeight: "900", letterSpacing: -1, marginTop: 6 },
+  heroValue: { color: C.white, fontSize: 32, fontWeight: "900", letterSpacing: -1.1, marginTop: 8 },
+  heroMeta: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 12,
+  },
+  heroMetaItem: { flexDirection: "row", alignItems: "center", gap: 8 },
+  heroMetaDot: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: "rgba(255,255,255,0.55)",
+  },
+  heroMetaText: {
+    color: "rgba(255,255,255,0.92)",
+    fontSize: 12.5,
+    fontWeight: "700",
+  },
   heroCaption: { color: "rgba(255,255,255,0.86)", fontSize: 12.5, marginTop: 6, lineHeight: 18 },
   tile: {
     flex: 1,
@@ -1468,8 +1667,46 @@ const styles = StyleSheet.create({
   tileAccent: { position: "absolute", left: 0, top: 0, bottom: 0, width: 3.5 },
   tileIcon: { width: 27, height: 27, borderRadius: 9, alignItems: "center", justifyContent: "center" },
   tileValue: { color: C.text, fontSize: 18, fontWeight: "900", letterSpacing: -0.5 },
+  tileValueWrap: { fontSize: 16, lineHeight: 20, letterSpacing: -0.2 },
   tileLabel: { color: C.textMuted, fontSize: 11.5, fontWeight: "800", textTransform: "uppercase", letterSpacing: 0.5 },
   tileHint: { color: C.textFaint, fontSize: 11 },
+  comboSearch: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 8,
+    paddingHorizontal: 10,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: "rgba(255,255,255,0.06)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.12)",
+  },
+  comboSearchInput: {
+    flex: 1,
+    color: C.text,
+    fontSize: 13.5,
+    fontWeight: "700",
+    paddingVertical: 0,
+  },
+  comboEmpty: {
+    color: C.textMuted,
+    fontSize: 12.5,
+    fontWeight: "700",
+    textAlign: "center",
+    paddingVertical: 14,
+  },
+  pairedChevrons: { alignItems: "center", justifyContent: "center", gap: 1 },
+  kpiCardCompact: {
+    flexGrow: 1,
+    flexBasis: "46%",
+    alignSelf: "stretch",
+    minHeight: 0,
+    paddingVertical: 11,
+    paddingHorizontal: 13,
+  },
+  kpiLabelCompact: { fontSize: 11, lineHeight: 14 },
+  kpiHintRowCompact: { marginTop: 8, paddingTop: 8 },
   kpiCard: {
     flex: 1,
     minWidth: 148,
@@ -1643,32 +1880,24 @@ const styles = StyleSheet.create({
   },
   buttonText: { color: C.text, fontSize: 15, fontWeight: "900", letterSpacing: -0.2 },
   iconButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 15,
+    width: 46,
+    height: 46,
+    borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.16)",
+    borderWidth: 1.5,
+    borderColor: "rgba(255,255,255,0.78)",
   },
   refreshButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 46,
+    height: 46,
+    borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
-  },
-  refreshRing: {
-    position: "absolute",
-    top: 3,
-    left: 3,
-    right: 3,
-    bottom: 3,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.35)",
+    borderWidth: 1.5,
+    borderColor: "rgba(255,255,255,0.78)",
   },
   popoverScrim: { flex: 1, backgroundColor: "rgba(4,7,18,0.55)" },
   popoverCard: {
@@ -1704,7 +1933,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     overflow: "hidden",
   },
-  comboOptionLabel: { color: C.text, fontSize: 13.5, fontWeight: "800" },
+  comboOptionLabel: { color: C.text, fontSize: 13.5, fontWeight: "800", flexShrink: 1 },
   comboOptionHint: { color: C.textFaint, fontSize: 11, marginTop: 1 },
   fieldLabel: { color: C.textMuted, fontSize: 11, fontWeight: "900", textTransform: "uppercase", letterSpacing: 0.9 },
   fieldBox: {
@@ -1836,7 +2065,8 @@ const styles = StyleSheet.create({
     borderColor: C.border,
     paddingHorizontal: 18,
     paddingTop: 10,
-    maxHeight: "86%",
+    overflow: "hidden",
+    width: "100%",
   },
   sheetGrip: { alignSelf: "center", width: 46, height: 5, borderRadius: 3, marginBottom: 12 },
   sheetTitle: { color: C.text, fontSize: 19, fontWeight: "900", letterSpacing: -0.4 },
@@ -1875,4 +2105,6 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginBottom: 4,
   },
+  confirmActions: { flexDirection: "row", gap: 10, width: "100%" },
+  confirmAction: { flex: 1 },
 });

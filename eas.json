@@ -6,16 +6,31 @@
   "build": {
     "development": {
       "developmentClient": true,
-      "distribution": "internal"
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://volosync-backend.vercel.app",
+        "EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME": "vsn5lj8p",
+        "EXPO_PUBLIC_CLOUDINARY_PRESET_NAME": "volosync"
+      }
     },
     "preview": {
       "distribution": "internal",
-      "android":{
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://volosync-backend.vercel.app",
+        "EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME": "vsn5lj8p",
+        "EXPO_PUBLIC_CLOUDINARY_PRESET_NAME": "volosync"
+      },
+      "android": {
         "buildType": "apk"
       }
     },
     "production": {
-      "autoIncrement": true
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://volosync-backend.vercel.app",
+        "EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME": "vsn5lj8p",
+        "EXPO_PUBLIC_CLOUDINARY_PRESET_NAME": "volosync"
+      }
     }
   },
   "submit": {

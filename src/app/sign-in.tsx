@@ -1,31 +1,70 @@
+import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
-import { useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import * as Linking from "expo-linking";
+import { useRef, useState } from "react";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  useWindowDimensions,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Button, Field, Glyph, type IconName } from "@/components/kit";
+import { Button, Field, Glyph } from "@/components/kit";
 import { ApiError } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { C, G, radius, shadow, type Stops } from "@/lib/theme";
 
-const MARQUEE: { label: string; icon: IconName; stops: Stops }[] = [
-  { label: "Revenue across every branch", icon: "money", stops: G.revenue },
-  { label: "Main or satellite in one tap", icon: "branch", stops: G.branch },
-  { label: "Yearly subscription in seconds", icon: "gift", stops: G.stock },
-];
+const APEX_URL = "https://www.apexsolutionhub.com";
+
+const ink = {
+  copy: "#D5DEF2",
+  cyan: "#67E8F9",
+  cyanSoft: "#A5F3FC",
+  violet: "#C4B5FD",
+  violetSoft: "#DDD6FE",
+  amber: "#FCD34D",
+  placeholderCyan: "#7DD3E8",
+  placeholderViolet: "#B7A6E8",
+};
 
 export default function SignIn() {
   const { loginWith, notice } = useSession();
   const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const passwordRef = useRef<TextInput>(null);
 
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [fields, setFields] = useState<Record<string, string>>({});
-  const [failure, setFailure] = useState(notice);
+  const [failure, setFailure] = useState("");
   const [busy, setBusy] = useState(false);
+
+  const message = failure || notice;
+  const ready = Boolean(username.trim() && password);
+  const wide = width >= 560;
+  const compact = height < 740;
+
+  function clearIssue() {
+    if (failure) setFailure("");
+    if (fields.username || fields.password || fields.message) setFields({});
+  }
 
   async function submit() {
     if (busy) return;
+    const nextFields: Record<string, string> = {};
+    if (!username.trim()) nextFields.username = "Enter your username.";
+    if (!password) nextFields.password = "Enter your password.";
+    if (nextFields.username || nextFields.password) {
+      setFields(nextFields);
+      setFailure("");
+      return;
+    }
+
     setBusy(true);
     setFields({});
     setFailure("");
@@ -46,147 +85,234 @@ export default function SignIn() {
   return (
     <View style={styles.root}>
       <LinearGradient
-        colors={["#2A1663", "#131A36", C.bg] as Stops}
-        locations={[0, 0.45, 1]}
+        colors={["#241454", "#10162E", C.bg] as Stops}
+        locations={[0, 0.42, 1]}
         style={StyleSheet.absoluteFill}
       />
       <View style={styles.orbA} />
       <View style={styles.orbB} />
 
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + 40, paddingBottom: insets.bottom + 30 }]}
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
-        <View style={styles.logoWrap}>
-          <LinearGradient colors={G.hero} style={[styles.logo, shadow(C.violet, 0.6)]}>
-            <Glyph name="bolt" size={26} color={C.white} />
-          </LinearGradient>
-        </View>
+        <View
+          style={[
+            styles.content,
+            {
+              paddingTop: insets.top + (compact ? 8 : 16),
+              paddingBottom: insets.bottom + (compact ? 8 : 14),
+            },
+          ]}
+        >
+          <View style={[styles.stage, wide && styles.stageWide]}>
+            <View style={[styles.brandBlock, compact && styles.brandBlockCompact]}>
+              <Image
+                source={require("@/assets/images/volosync-mark.png")}
+                style={[styles.logo, compact && styles.logoCompact]}
+                contentFit="contain"
+              />
+              <Text style={styles.kicker}>Owner access</Text>
+              <Text style={[styles.brand, compact && styles.brandCompact]}>
+                <Text style={styles.brandName}>VoloSync</Text>
+                <Text style={styles.brandRole}> Owner</Text>
+              </Text>
+              {compact ? null : (
+                <Text style={styles.tagline}>
+                  The <Text style={styles.taglineCyan}>wholesale company</Text>, in one{" "}
+                  <Text style={styles.taglineViolet}>owner view</Text>.
+                </Text>
+              )}
+            </View>
 
-        <Text style={styles.brand}>VoloSync Owner</Text>
-        <Text style={styles.tagline}>
-          The whole wholesale business in your pocket — stock, tax, branches and renewal.
-        </Text>
+            <View style={[styles.card, shadow("#000000", 0.45)]}>
+              <LinearGradient
+                colors={["rgba(34,211,238,0.18)", "rgba(139,92,246,0.06)", "transparent"] as Stops}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.cardWash}
+              />
+              <LinearGradient
+                colors={[C.cyan, C.violet, "transparent"] as Stops}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.cardRule}
+              />
 
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Sign in</Text>
-          <Text style={styles.cardSub}>Use the owner account issued for your company.</Text>
-
-          <View style={{ gap: 13, marginTop: 18 }}>
-            {failure ? (
-              <View style={styles.alert}>
-                <Glyph name="warn" size={15} color={C.rose} />
-                <Text style={styles.alertText}>{failure}</Text>
+              <View style={[styles.cardHead, compact && styles.cardHeadCompact]}>
+                <Text style={styles.cardTitle}>Sign in</Text>
+                {compact ? null : (
+                  <Text style={styles.cardSub}>
+                    Use the <Text style={styles.cardSubAccent}>owner account</Text> issued for your
+                    company.
+                  </Text>
+                )}
               </View>
-            ) : null}
 
-            <Field
-              label="Username"
-              value={username}
-              onChangeText={setUsername}
-              placeholder="owner"
-              icon="person"
-              autoCapitalize="none"
-              error={fields.username}
-            />
-            <Field
-              label="Password"
-              value={password}
-              onChangeText={setPassword}
-              placeholder="Your password"
-              icon="lock"
-              secure
-              error={fields.password}
-              onSubmitEditing={submit}
-            />
+              <View style={[styles.form, compact && styles.formCompact]}>
+                {message ? (
+                  <View style={styles.alert}>
+                    <Glyph name="warn" size={15} color={C.rose} />
+                    <Text style={styles.alertText} numberOfLines={2}>
+                      {message}
+                    </Text>
+                  </View>
+                ) : null}
 
-            <Button
-              label={busy ? "Signing in" : "Enter dashboard"}
-              icon="signout"
-              onPress={submit}
-              loading={busy}
-              stops={G.hero}
-            />
+                <Field
+                  label="Username"
+                  value={username}
+                  onChangeText={(text) => {
+                    setUsername(text);
+                    clearIssue();
+                  }}
+                  placeholder="owner"
+                  icon="person"
+                  labelColor={ink.cyanSoft}
+                  placeholderColor={ink.placeholderCyan}
+                  iconColor={ink.cyan}
+                  autoCapitalize="none"
+                  autoComplete="username"
+                  textContentType="username"
+                  returnKeyType="next"
+                  blurOnSubmit={false}
+                  autoFocus={Platform.OS === "web"}
+                  error={fields.username}
+                  onSubmitEditing={() => passwordRef.current?.focus()}
+                />
+                <Field
+                  label="Password"
+                  value={password}
+                  onChangeText={(text) => {
+                    setPassword(text);
+                    clearIssue();
+                  }}
+                  placeholder="Your password"
+                  icon="lock"
+                  labelColor={ink.violet}
+                  placeholderColor={ink.placeholderViolet}
+                  iconColor={ink.violet}
+                  secure
+                  autoComplete="current-password"
+                  textContentType="password"
+                  returnKeyType="go"
+                  inputRef={passwordRef}
+                  error={fields.password}
+                  onSubmitEditing={submit}
+                />
+
+                <Button
+                  label={busy ? "Signing in" : "Sign in"}
+                  icon="chevron"
+                  onPress={submit}
+                  loading={busy}
+                  disabled={!ready}
+                  stops={G.hero}
+                />
+              </View>
+            </View>
+
+            <View style={[styles.footer, compact && styles.footerCompact]}>
+              <Text style={styles.footerLead}>Powered by</Text>
+              <Pressable
+                accessibilityRole="link"
+                accessibilityLabel="Apex Solution"
+                onPress={() => void Linking.openURL(APEX_URL)}
+                hitSlop={8}
+              >
+                <Text style={styles.apexLink}>Apex Solution</Text>
+              </Pressable>
+            </View>
           </View>
         </View>
-
-        <View style={styles.marquee}>
-          {MARQUEE.map((row) => (
-            <View key={row.label} style={styles.marqueeRow}>
-              <LinearGradient colors={row.stops} style={styles.marqueeIcon}>
-                <Glyph name={row.icon} size={13} color={C.white} />
-              </LinearGradient>
-              <Text style={styles.marqueeText}>{row.label}</Text>
-            </View>
-          ))}
-        </View>
-
-        <Text style={styles.serverHint}>
-          Your account is issued by the VoloSync console for your company. Ask your VoloSync
-          representative if the sign-in does not work.
-        </Text>
-      </ScrollView>
+      </KeyboardAvoidingView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: C.bg },
-  content: { paddingHorizontal: 20, alignItems: "stretch" },
+  flex: { flex: 1 },
+  content: { flex: 1, paddingHorizontal: 22, justifyContent: "center" },
+  stage: { width: "100%", alignSelf: "center" },
+  stageWide: { maxWidth: 440 },
   orbA: {
     position: "absolute",
-    top: -70,
-    left: -60,
+    top: -80,
+    left: -70,
     width: 240,
     height: 240,
     borderRadius: 120,
-    backgroundColor: "rgba(139,92,246,0.22)",
+    backgroundColor: "rgba(34,211,238,0.14)",
   },
   orbB: {
     position: "absolute",
-    bottom: 90,
-    right: -80,
-    width: 260,
-    height: 260,
-    borderRadius: 130,
-    backgroundColor: "rgba(34,211,238,0.14)",
+    bottom: 40,
+    right: -90,
+    width: 220,
+    height: 220,
+    borderRadius: 110,
+    backgroundColor: "rgba(139,92,246,0.16)",
   },
-  logoWrap: { alignItems: "center" },
-  logo: {
-    width: 66,
-    height: 66,
-    borderRadius: 22,
-    alignItems: "center",
-    justifyContent: "center",
+  brandBlock: { alignItems: "center", marginBottom: 22 },
+  brandBlockCompact: { marginBottom: 14 },
+  logo: { width: 84, height: 84, marginBottom: 14 },
+  logoCompact: { width: 64, height: 64, marginBottom: 10 },
+  kicker: {
+    color: ink.cyan,
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 1.8,
+    textTransform: "uppercase",
   },
   brand: {
-    color: C.text,
-    fontSize: 30,
+    fontSize: 28,
     fontWeight: "900",
-    letterSpacing: -1,
+    letterSpacing: -0.8,
     textAlign: "center",
-    marginTop: 16,
+    marginTop: 8,
   },
+  brandName: { color: ink.cyanSoft },
+  brandRole: { color: ink.violet },
+  brandCompact: { fontSize: 24, marginTop: 6 },
   tagline: {
-    color: C.textMuted,
+    color: ink.copy,
     fontSize: 13.5,
     lineHeight: 20,
     textAlign: "center",
     marginTop: 8,
-    maxWidth: 320,
-    alignSelf: "center",
+    maxWidth: 280,
   },
+  taglineCyan: { color: ink.cyan, fontWeight: "700" },
+  taglineViolet: { color: ink.violet, fontWeight: "700" },
   card: {
-    marginTop: 24,
-    backgroundColor: C.surface,
+    overflow: "hidden",
+    backgroundColor: "rgba(16,23,40,0.94)",
     borderRadius: radius.xl,
     borderWidth: 1,
-    borderColor: C.border,
-    padding: 18,
+    borderColor: "rgba(255,255,255,0.12)",
   },
-  cardTitle: { color: C.text, fontSize: 19, fontWeight: "900", letterSpacing: -0.4 },
-  cardSub: { color: C.textFaint, fontSize: 12.5, marginTop: 3 },
+  cardWash: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+  },
+  cardRule: { height: 2, width: "100%" },
+  cardHead: { alignItems: "center", paddingHorizontal: 20, paddingTop: 18, paddingBottom: 4 },
+  cardHeadCompact: { paddingTop: 14, paddingBottom: 2 },
+  cardTitle: {
+    color: ink.cyanSoft,
+    fontSize: 21,
+    fontWeight: "900",
+    letterSpacing: -0.4,
+    textAlign: "center",
+  },
+  cardSub: { color: ink.copy, fontSize: 13, lineHeight: 19, marginTop: 6, textAlign: "center" },
+  cardSubAccent: { color: ink.cyan, fontWeight: "700" },
+  form: { gap: 16, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 18 },
+  formCompact: { gap: 12, paddingTop: 12, paddingBottom: 14 },
   alert: {
     flexDirection: "row",
     alignItems: "center",
@@ -195,19 +321,22 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "rgba(251,113,133,0.4)",
     borderRadius: radius.sm,
-    padding: 11,
+    padding: 10,
   },
-  alertText: { color: C.rose, fontSize: 12.5, fontWeight: "700", flex: 1 },
-  marquee: { marginTop: 20, gap: 11 },
-  marqueeRow: { flexDirection: "row", alignItems: "center", gap: 10 },
-  marqueeIcon: {
-    width: 26,
-    height: 26,
-    borderRadius: 9,
-    alignItems: "center",
+  alertText: { color: "#FDA4AF", fontSize: 12.5, fontWeight: "700", flex: 1, lineHeight: 17 },
+  footer: {
+    marginTop: 20,
+    flexDirection: "row",
     justifyContent: "center",
+    alignItems: "center",
+    gap: 8,
   },
-  marqueeText: { color: C.textMuted, fontSize: 13, fontWeight: "700" },
-  serverRow: { marginTop: 22 },
-  serverHint: { color: C.textFaint, fontSize: 11.5, textAlign: "center", lineHeight: 17 },
+  footerCompact: { marginTop: 14 },
+  footerLead: { color: ink.violetSoft, fontSize: 12.5, fontWeight: "600" },
+  apexLink: {
+    color: ink.amber,
+    fontSize: 13,
+    fontWeight: "800",
+    textDecorationLine: "underline",
+  },
 });

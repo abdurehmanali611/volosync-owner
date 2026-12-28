@@ -1,8 +1,9 @@
 import { LinearGradient } from "expo-linear-gradient";
+import { ChevronLeft, ChevronRight } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { ComboBox, Glyph } from "@/components/kit";
+import { ComboBox } from "@/components/kit";
 import { dateKey } from "@/lib/api";
 import { C, G } from "@/lib/theme";
 
@@ -64,27 +65,31 @@ export function Calendar({
     <View style={{ gap: 10 }}>
       <View style={styles.head}>
         <Pressable onPress={() => setCursor(new Date(year, month - 1, 1))} hitSlop={8} style={styles.nav}>
-          <Glyph name="chevron_left" size={16} color={C.textMuted} />
+          <ChevronLeft color="#F8FAFC" size={20} strokeWidth={2.8} />
         </Pressable>
         <ComboBox
           compact
-          style={{ flex: 1 }}
+          fitWidth
+          menuWidth={168}
+          style={{ flex: 1.35 }}
           options={monthOptions}
           value={String(month)}
-          displayValue={MONTHS[month].slice(0, 3)}
+          displayValue={MONTHS[month]}
           onChange={(key) => setCursor(new Date(year, Number(key), 1))}
           stops={G.hero}
         />
         <ComboBox
           compact
-          style={{ flex: 1 }}
+          fitWidth
+          menuWidth={112}
+          style={{ flex: 0.9 }}
           options={yearOptions}
           value={String(year)}
           onChange={(key) => setCursor(new Date(Number(key), month, 1))}
           stops={G.hero}
         />
         <Pressable onPress={() => setCursor(new Date(year, month + 1, 1))} hitSlop={8} style={styles.nav}>
-          <Glyph name="chevron" size={16} color={C.textMuted} />
+          <ChevronRight color="#F8FAFC" size={20} strokeWidth={2.8} />
         </Pressable>
       </View>
 
@@ -126,14 +131,14 @@ export function Calendar({
 const styles = StyleSheet.create({
   head: { flexDirection: "row", alignItems: "center", gap: 8 },
   nav: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
+    width: 34,
+    height: 34,
+    borderRadius: 11,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: C.surfaceAlt,
+    backgroundColor: "rgba(255,255,255,0.10)",
     borderWidth: 1,
-    borderColor: C.border,
+    borderColor: "rgba(255,255,255,0.28)",
   },
   weekRow: { flexDirection: "row" },
   weekday: {

@@ -1,17 +1,25 @@
 import { LinearGradient } from "expo-linear-gradient";
 import type { Href } from "expo-router";
 import { TabList, TabSlot, TabTrigger, Tabs } from "expo-router/ui";
+import { Building, ChartColumn, LayoutDashboard, Store } from "lucide-react-native";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Glyph, type IconName, type Stops } from "@/components/kit";
+import { type Stops } from "@/components/kit";
 import { C, G, radius } from "@/lib/theme";
 
-const TABS: { name: string; href: Href; label: string; icon: IconName; stops: Stops }[] = [
-  { name: "index", href: "/", label: "Pulse", icon: "overview", stops: G.hero },
-  { name: "reports", href: "/reports", label: "Reports", icon: "chart", stops: G.revenue },
-  { name: "branches", href: "/branches", label: "Branches", icon: "branch", stops: G.branch },
-  { name: "company", href: "/company", label: "Company", icon: "store", stops: G.stock },
+const TABS: {
+  name: string;
+  href: Href;
+  label: string;
+  icon: typeof LayoutDashboard;
+  stops: Stops;
+  tint: string;
+}[] = [
+  { name: "index", href: "/", label: "Pulse", icon: LayoutDashboard, stops: G.hero, tint: "#C4B5FD" },
+  { name: "reports", href: "/reports", label: "Reports", icon: ChartColumn, stops: G.revenue, tint: "#6EE7B7" },
+  { name: "branches", href: "/branches", label: "Branches", icon: Building, stops: G.branch, tint: "#F0ABFC" },
+  { name: "company", href: "/company", label: "Company", icon: Store, stops: G.stock, tint: "#FCD34D" },
 ];
 
 export default function TabLayout() {
@@ -21,14 +29,14 @@ export default function TabLayout() {
     <Tabs>
       <TabSlot style={styles.slot} />
       <TabList asChild>
-        <View style={StyleSheet.flatten([styles.bar, { bottom: insets.bottom + 10 }])}>
+        <View style={StyleSheet.flatten([styles.bar, { bottom: Math.max(insets.bottom, 8) + 8 }])}>
           <LinearGradient
-            colors={["#141C33", "#0B1120"] as const}
+            colors={["#182240", "#0C1222"] as const}
             style={StyleSheet.absoluteFill}
           />
           {TABS.map((tab) => (
             <TabTrigger key={tab.name} name={tab.name} href={tab.href} asChild>
-              <TabButton label={tab.label} icon={tab.icon} stops={tab.stops} />
+              <TabButton label={tab.label} icon={tab.icon} stops={tab.stops} tint={tab.tint} />
             </TabTrigger>
           ))}
         </View>
@@ -41,18 +49,22 @@ function TabButton({
   label,
   icon,
   stops,
+  tint,
   isFocused,
   onPress,
   onLongPress,
 }: {
   label: string;
-  icon: IconName;
+  icon: typeof LayoutDashboard;
   stops: Stops;
+  tint: string;
   isFocused?: boolean;
   onPress?: () => void;
   onLongPress?: () => void;
 }) {
   const active = Boolean(isFocused);
+  const Icon = icon;
+  const color = active ? C.white : tint;
   return (
     <Pressable
       onPress={onPress}
@@ -68,13 +80,17 @@ function TabButton({
           end={{ x: 1, y: 1 }}
           style={styles.pill}
         >
-          <Glyph name={icon} size={17} color={C.white} />
-          <Text style={styles.activeLabel}>{label}</Text>
+          <Icon size={20} color={color} strokeWidth={2.4} />
+          <Text style={styles.activeLabel} numberOfLines={1}>
+            {label}
+          </Text>
         </LinearGradient>
       ) : (
         <View style={styles.idle}>
-          <Glyph name={icon} size={17} color={C.textFaint} />
-          <Text style={styles.idleLabel}>{label}</Text>
+          <Icon size={20} color={color} strokeWidth={2.4} />
+          <Text style={[styles.idleLabel, { color: tint }]} numberOfLines={1}>
+            {label}
+          </Text>
         </View>
       )}
     </Pressable>
@@ -85,14 +101,14 @@ const styles = StyleSheet.create({
   slot: { height: "100%" },
   bar: {
     position: "absolute",
-    left: 16,
-    right: 16,
+    left: 14,
+    right: 14,
     flexDirection: "row",
-    gap: 6,
-    padding: 6,
+    gap: 4,
+    padding: 7,
     borderRadius: radius.lg,
     borderWidth: 1,
-    borderColor: C.borderStrong,
+    borderColor: "rgba(255,255,255,0.16)",
     overflow: "hidden",
     shadowColor: "#000000",
     shadowOpacity: 0.45,
@@ -101,23 +117,22 @@ const styles = StyleSheet.create({
     elevation: 18,
   },
   item: { flex: 1, alignItems: "center" },
-  pressed: { opacity: 0.75 },
+  pressed: { opacity: 0.78 },
   pill: {
-    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
+    gap: 3,
     width: "100%",
-    height: 44,
+    height: 52,
     borderRadius: radius.md,
   },
-  activeLabel: { color: C.white, fontSize: 12, fontWeight: "900", letterSpacing: -0.1 },
+  activeLabel: { color: C.white, fontSize: 11, fontWeight: "800", letterSpacing: -0.1 },
   idle: {
     alignItems: "center",
     justifyContent: "center",
     gap: 3,
     width: "100%",
-    height: 44,
+    height: 52,
   },
-  idleLabel: { color: C.textFaint, fontSize: 10.5, fontWeight: "800" },
+  idleLabel: { fontSize: 11, fontWeight: "800" },
 });

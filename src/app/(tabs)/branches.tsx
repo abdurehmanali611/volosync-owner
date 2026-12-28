@@ -1,5 +1,7 @@
+import { LinearGradient } from "expo-linear-gradient";
+import { MapPin, Pencil, Star, UserRound } from "lucide-react-native";
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 
 import {
   Badge,
@@ -266,7 +268,6 @@ export default function Branches() {
       onRefresh={() => load("refresh")}
       header={
         <PageTitle
-          eyebrow="Network"
           title="Branches"
           subtitle={
             directory
@@ -389,7 +390,7 @@ export default function Branches() {
         />
         <CheckRow
           label="Sales role"
-          hint="Agents can record settlements."
+          hint="Sales men can record settlements."
           icon="badge"
           value={form.sales_role_enabled}
           onValueChange={(next) => setForm({ ...form, sales_role_enabled: next })}
@@ -519,10 +520,9 @@ export default function Branches() {
           disabled={!editing?.manager || form.password.length < 6}
         />
 
-        {editing?.is_root ? (
+        {editing?.is_main ? (
           <Text style={styles.sheetNote}>
-            This branch is where the company family starts, so it cannot be removed while
-            other branches belong to it.
+            The main branch cannot be removed. Promote another branch first.
           </Text>
         ) : (
           <>
@@ -645,15 +645,39 @@ function BranchCard({
   onPromote: () => void;
 }) {
   const tone = kindTone(branchKind(branch.is_main));
+  const { width } = useWindowDimensions();
+  const cardWidth = Math.max(0, width - 32);
   return (
-    <Panel style={styles.card}>
+    <Panel style={[styles.card, { width: cardWidth, maxWidth: cardWidth }]}>
       <View style={styles.cardHead}>
-        <Text style={styles.cardName} numberOfLines={1}>
-          {branch.name}
-        </Text>
-        <Badge label={tone.label} tone={tone} icon={branch.is_main ? "star" : "pin"} />
-        <Pressable hitSlop={8} onPress={onEdit} style={styles.cardEdit}>
-          <Glyph name="edit" size={15} color={C.violet} />
+        <View style={styles.cardNameWrap}>
+          <Text style={styles.cardName} numberOfLines={1}>
+            {branch.name}
+          </Text>
+        </View>
+        <View style={styles.cardBadge}>
+          <Badge
+            label={tone.label}
+            tone={tone}
+            mark={
+              branch.is_main ? (
+                <Star size={12} color={tone.fg} strokeWidth={2.5} />
+              ) : (
+                <MapPin size={12} color={tone.fg} strokeWidth={2.5} />
+              )
+            }
+          />
+        </View>
+        <Pressable
+          hitSlop={8}
+          onPress={onEdit}
+          accessibilityRole="button"
+          accessibilityLabel={`Edit ${branch.name}`}
+          style={styles.cardEdit}
+        >
+          <LinearGradient colors={G.branch} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.cardEditFill}>
+            <Pencil size={15} color={C.white} strokeWidth={2.5} />
+          </LinearGradient>
         </Pressable>
       </View>
       <Text style={styles.cardSub} numberOfLines={1}>
@@ -663,7 +687,7 @@ function BranchCard({
 
       <View style={styles.cardManager}>
         <View style={styles.managerIcon}>
-          <Glyph name="person" size={12} color={branch.manager ? C.cyan : C.textFaint} />
+          <UserRound size={14} color={branch.manager ? C.cyan : C.textMuted} strokeWidth={2.4} />
         </View>
         <Text style={styles.managerText} numberOfLines={1}>
           {branch.manager
@@ -677,7 +701,7 @@ function BranchCard({
         <MiniStat label="Stock" value={money(branch.stock_value)} />
         <MiniStat label="Lots" value={num(branch.lots)} />
         <MiniStat label="Staff" value={num(branch.staff_count)} />
-        <MiniStat label="Agents" value={num(branch.agent_count)} />
+        <MiniStat label="Sales men" value={num(branch.agent_count)} />
         <MiniStat
           label="Pending"
           value={num(branch.pending)}
@@ -767,7 +791,7 @@ const styles = StyleSheet.create({
     padding: 11,
   },
   noticeText: { color: C.emerald, fontSize: 12.5, fontWeight: "700", flex: 1 },
-  card: { paddingVertical: 15 },
+  card: { paddingVertical: 15, overflow: "hidden" },
   feeCard: {
     gap: 10,
     backgroundColor: "rgba(52,211,153,0.07)",
@@ -814,28 +838,37 @@ const styles = StyleSheet.create({
   },
   feeHint: { color: C.textFaint, fontSize: 10.5 },
   feeNote: { color: C.textMuted, fontSize: 11.5, lineHeight: 16 },
-  cardHead: { flexDirection: "row", alignItems: "center", gap: 10 },
-  cardName: { color: C.text, fontSize: 17, fontWeight: "900", flexShrink: 1 },
-  cardSub: { color: C.textFaint, fontSize: 12, marginTop: 3 },
+  cardHead: { flexDirection: "row", alignItems: "center", gap: 8, width: "100%" },
+  cardNameWrap: { flex: 1, minWidth: 0, overflow: "hidden" },
+  cardName: { color: C.text, fontSize: 17, fontWeight: "900" },
+  cardBadge: { flexShrink: 0 },
+  cardSub: { color: C.textFaint, fontSize: 12, marginTop: 3, width: "100%" },
   cardEdit: {
-    width: 32,
-    height: 32,
-    borderRadius: 11,
-    backgroundColor: "rgba(139,92,246,0.14)",
+    width: 34,
+    height: 34,
+    borderRadius: 12,
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.45)",
+    flexShrink: 0,
+  },
+  cardEditFill: {
+    flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    marginLeft: "auto",
   },
-  cardManager: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 12 },
+  cardManager: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 12, width: "100%" },
   managerIcon: {
     width: 24,
     height: 24,
     borderRadius: 8,
-    backgroundColor: C.surfaceAlt,
+    backgroundColor: "rgba(34,211,238,0.14)",
+    borderWidth: 1,
+    borderColor: "rgba(34,211,238,0.35)",
     alignItems: "center",
     justifyContent: "center",
   },
-  managerText: { color: C.textMuted, fontSize: 12.5, fontWeight: "700", flex: 1 },
+  managerText: { color: C.textMuted, fontSize: 12.5, fontWeight: "700", flex: 1, minWidth: 0 },
   cardStats: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 12 },
   mini: {
     width: "31.5%",
@@ -863,8 +896,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: C.border,
   },
-  requestHead: { flexDirection: "row", alignItems: "center", gap: 8 },
-  requestName: { color: C.text, fontSize: 14.5, fontWeight: "800", flexShrink: 1 },
-  requestMeta: { color: C.textMuted, fontSize: 12 },
+  requestHead: { flexDirection: "row", alignItems: "center", gap: 8, width: "100%" },
+  requestName: { color: C.text, fontSize: 14.5, fontWeight: "800", flex: 1, minWidth: 0 },
+  requestMeta: { color: C.textMuted, fontSize: 12, width: "100%" },
   requestNote: { color: C.rose, fontSize: 12.5, fontWeight: "700", marginTop: 2 },
 });

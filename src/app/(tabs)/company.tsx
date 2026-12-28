@@ -87,7 +87,7 @@ export default function Company() {
 
   if (!session) {
     return (
-      <Screen header={<PageTitle eyebrow="Company" title="Company" icon="store" stops={G.stock} />}>
+      <Screen header={<PageTitle title="Company" icon="store" stops={G.stock} />}>
         <Panel>
           {state === "booting" ? (
             <Text style={styles.note}>Loading your company…</Text>
@@ -159,7 +159,6 @@ export default function Company() {
       onRefresh={refreshAll}
       header={
         <PageTitle
-          eyebrow="Company"
           title={company.name}
           subtitle={`${counts.branches} branch${counts.branches === 1 ? "" : "es"} · ${counts.staff} staff · ${counts.lots} lots`}
           icon="store"
@@ -254,7 +253,7 @@ export default function Company() {
                 Pulse totals every branch in the company — tap the branch picker to scope one.
               </Text>
               <Text style={styles.note}>
-                Reports break the same window down by item, agent, payment method and stock
+                Reports break the same window down by item, sales man, payment method and stock
                 movement.
               </Text>
               <Text style={styles.note}>
@@ -382,8 +381,6 @@ export default function Company() {
       >
         <MetricRow label="Legal name" value={company.name} icon="store" />
         <MetricRow label="TIN" value={company.tin || "not set"} icon="receipt" />
-        <MetricRow label="Phone" value={company.phone || "not set"} icon="phone" />
-        <MetricRow label="Address" value={company.address || "not set"} icon="pin" />
         <MetricRow
           label="VAT rate"
           value={`${num(company.vat_rate, 2)}%`}
@@ -411,7 +408,7 @@ export default function Company() {
         <StatTile
           label="Sales role"
           value={company.sales_role_enabled ? "Enabled" : "Off"}
-          hint="Agents can settle sales"
+          hint="Sales men can settle sales"
           icon="badge"
           stops={company.sales_role_enabled ? G.branch : G.slate}
         />
@@ -421,6 +418,7 @@ export default function Company() {
           hint="Change it from the Branches tab"
           icon="star"
           stops={G.gold}
+          wrapValue
         />
       </View>
 
@@ -525,6 +523,9 @@ export default function Company() {
         title="Sign out?"
         body="You will need your owner username and password to come back in."
         confirmLabel="Sign out"
+        cancelLabel="Cancel"
+        confirmIcon="signout"
+        actions="row"
         busy={signingOut}
         onCancel={() => setConfirmOut(false)}
         onConfirm={doSignOut}

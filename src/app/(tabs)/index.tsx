@@ -7,7 +7,6 @@ import {
   EmptyState,
   ErrorState,
   HeroCard,
-  KpiCard,
   LoadingState,
   Panel,
   PageTitle,
@@ -23,8 +22,9 @@ import {
   ReportKpiStrip,
   RevenueTrend,
   SubscriptionStrip,
+  SummaryCards,
 } from "@/components/reports-bits";
-import { compactMoney, money, num } from "@/lib/api";
+import { money, num } from "@/lib/api";
 import { ensureScope, refreshScope, setAnchor, setBranchScope, setRange, useScope } from "@/lib/scope";
 import { useSession } from "@/lib/session";
 import { C, G, radius } from "@/lib/theme";
@@ -47,7 +47,6 @@ export default function Pulse() {
       onRefresh={refreshScope}
       header={
         <PageTitle
-          eyebrow="Company pulse"
           title={data?.company.name ?? session?.company.name ?? "VoloSync"}
           subtitle={
             data
@@ -84,46 +83,18 @@ export default function Pulse() {
           <HeroCard
             eyebrow="Revenue collected"
             value={money(data.overview.revenue)}
-            caption={`${num(data.overview.settlements)} settlements · ${num(
-              data.overview.units_sold,
-              2,
-            )} units moved off the shelf`}
+            meta={[
+              `${num(data.overview.settlements)} settlements`,
+              `${num(data.overview.units_sold, 2)} units`,
+              "VAT included",
+            ]}
             stops={G.revenue}
             badge={<Frost label={newLotsLabel(data.overview.new_lots)} />}
           />
 
           <ReportKpiStrip data={data} />
 
-          <View style={styles.tileGrid}>
-            <KpiCard
-              label="Stock in store"
-              value={compactMoney(data.overview.in_store_value)}
-              hint={`${num(data.overview.in_store_units, 2)} units`}
-              icon="box"
-              tone="emerald"
-            />
-            <KpiCard
-              label="Registered (VAT-incl.)"
-              value={compactMoney(data.overview.registered_value)}
-              hint={`${num(data.overview.lots)} lots on file`}
-              icon="receipt"
-              tone="slate"
-            />
-            <KpiCard
-              label="VAT inside sales"
-              value={compactMoney(data.overview.vat_collected)}
-              hint={`${num(data.company.vat_rate, 2)}% read out of the price`}
-              icon="tax"
-              tone="sky"
-            />
-            <KpiCard
-              label="Penalties"
-              value={compactMoney(data.overview.penalty_amount)}
-              hint={`${num(data.overview.penalties)} rulings`}
-              icon="warn"
-              tone="rose"
-            />
-          </View>
+          <SummaryCards data={data} />
 
           <SubscriptionStrip
             subscription={data.subscription}
@@ -176,12 +147,12 @@ export default function Pulse() {
             <RevenueTrend trend={data.trend} />
           </Panel>
 
-          <Panel title="Best sellers" subtitle="Top five by revenue" icon="star" stops={G.gold}>
+          <Panel title="Best sold items" subtitle="Top five by revenue" icon="star" stops={G.gold}>
             <ItemBoard items={data.top_items.slice(0, 5)} />
           </Panel>
 
-          <Panel title="Agent leaderboard" icon="agents" stops={G.agents}>
-            <AgentBoard agents={data.agents} />
+          <Panel title="Sales men leaderboard" icon="agents" stops={G.agents}>
+            <AgentBoard agents={data.agents} scrollAfter={10} />
           </Panel>
 
           <View style={{ height: 96 }} />
@@ -192,8 +163,8 @@ export default function Pulse() {
 }
 
 function newLotsLabel(count: number) {
-  if (!count) return "No new lots";
-  return `${count} new lot${count === 1 ? "" : "s"}`;
+  if (!count) return "No new batches";
+  return `${count} new batch${count === 1 ? "" : "es"}`;
 }
 
 function Frost({ label }: { label: string }) {
@@ -235,7 +206,6 @@ const styles = StyleSheet.create({
     borderColor: "rgba(255,255,255,0.35)",
   },
   frostText: { color: C.white, fontSize: 11, fontWeight: "900" },
-  tileGrid: { flexDirection: "row", flexWrap: "wrap", gap: 12, paddingHorizontal: 18 },
   queueRow: { flexDirection: "row", gap: 9 },
   queuePill: {
     flex: 1,
