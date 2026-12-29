@@ -73,7 +73,7 @@ export function PeriodPicker({
               <CalendarDays color={C.white} size={16} strokeWidth={2.4} />
             </LinearGradient>
             <Text style={styles.calendarText} numberOfLines={1}>
-              {dateLabel(anchor)}
+              {anchor ? dateLabel(anchor) : "Select date"}
             </Text>
           </Pressable>
         )}

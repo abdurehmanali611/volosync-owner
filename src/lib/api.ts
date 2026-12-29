@@ -1,6 +1,6 @@
 import { dropItem, readItem, writeItem } from "./storage";
 
-const BASE = process.env.EXPO_PUBLIC_API_URL ?? "https://volosync-backend.vercel.app";
+const BASE = process.env.EXPO_PUBLIC_API_URL ?? "https://volosync-backend.apxcore.io";
 
 /** Company logos may be stored as a site path rather than a full URL. */
 export function mediaUrl(url?: string | null) {

@@ -7,6 +7,7 @@ import { ApiError, dateKey, fetchReports, type DateRange, type Reports } from ".
  * tabs, and the payload is cached here so flipping between the two tabs never
  * re-fetches. State lives outside React so both tabs read one source of truth.
  * The calendar picks one anchor day; the preset decides the window around it.
+ * "All time" has no anchor, so the calendar is empty.
  */
 type ScopeState = {
   range: string;
@@ -20,7 +21,7 @@ type ScopeState = {
 
 let state: ScopeState = {
   range: "all",
-  anchor: dateKey(new Date()),
+  anchor: "",
   branch: null,
   data: null,
   loading: false,
@@ -107,18 +108,19 @@ export function refreshScope() {
 
 /** Called when a tab mounts, or after a mutation that changes the numbers. */
 export function ensureScope() {
-  if (loadedKey !== key() && !state.loading) void load("initial");
+  if (loadedKey !== key()) void load("initial");
 }
 
 export function setRange(range: string) {
   if (state.range === range) return;
-  patch({ range });
+  patch({ range, anchor: range === "all" ? "" : state.anchor || dateKey(new Date()) });
   ensureScope();
 }
 
 export function setAnchor(day: string) {
   if (state.anchor === day) return;
-  patch({ anchor: day });
+  // Picking a day while on "All time" means the user wants that day's report.
+  patch({ anchor: day, range: state.range === "all" ? "1d" : state.range });
   ensureScope();
 }
 

@@ -37,7 +37,7 @@ export function Calendar({
   onSelect: (day: string) => void;
 }) {
   const todayKey = dateKey(new Date());
-  const selected = fromKey(value);
+  const selected = value ? fromKey(value) : new Date();
   const [cursor, setCursor] = useState(
     () => new Date(selected.getFullYear(), selected.getMonth(), 1),
   );
